@@ -1,0 +1,40 @@
+name: Buat APK
+on: workflow_dispatch
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Siapkan proyek Android
+        run: |
+          mkdir www
+          cp index.html logo.svg tahap*.js www/
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npx cap init "Dangdut Academy" id.dangdut.academy --web-dir www
+          npx cap add android
+      - name: Pasang logo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for f in android/app/src/main/res/mipmap-*/ic_launcher*.png; do
+            s=$(python3 -c "import struct,sys;print(struct.unpack('>I',open(sys.argv[1],'rb').read(24)[16:20])[0])" "$f")
+            rsvg-convert -w $s -h $s logo.svg -o "$f"
+          done
+      - name: Bangun APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dangdut-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
