@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dangdut Academy Simulator</title>
+<link rel="icon" href="logo.svg">
+<style>
+*{box-sizing:border-box;animation:none;transition:none}
+body{margin:0;font-family:system-ui,sans-serif;background:#170a26;color:#fff;padding:12px 12px 80px}
+header{display:flex;gap:10px;align-items:center}
+header img{width:56px;height:56px}
+h1{font-size:18px;margin:0;color:#f5c542}
+h2{font-size:16px;color:#ff8ab3}
+.card{background:#2a1045;border-radius:12px;padding:10px;margin:8px 0}
+button{background:#f5c542;color:#2a1045;border:0;border-radius:8px;padding:10px 14px;font-weight:bold;margin:4px 4px 4px 0}
+button.alt{background:#ff4f8b;color:#fff}
+.ok{color:#6ee7a0}.no{color:#ff8080}
+small{color:#cbb8e0}
+input{width:100%;padding:10px;border-radius:8px;border:0}
+nav{position:fixed;left:0;right:0;bottom:0;background:#2a1045;display:flex}
+nav button{flex:1;margin:4px}
+</style>
+</head>
+<body>
+<header><img src="logo.svg" alt="Logo"><div><h1>DANGDUT ACADEMY SIMULATOR</h1><small>Tahap 1: Audisi & TOP 40</small></div></header>
+<main id="app"></main>
+<nav>
+<button onclick="buka('audisi')">Audisi</button>
+<button onclick="buka('peserta')">Peserta</button>
+<button onclick="buka('grup')">Grup</button>
+</nav>
+<script>
+const WILAYAH={
+"Medan":[["Medan","Sumatera Utara"],["Binjai","Sumatera Utara"]],
+"Palembang":[["Palembang","Sumatera Selatan"],["Prabumulih","Sumatera Selatan"]],
+"Jakarta/Tangerang":[["Jakarta","DKI Jakarta"],["Tangerang","Banten"]],
+"Bandung":[["Bandung","Jawa Barat"],["Garut","Jawa Barat"]],
+"Semarang":[["Semarang","Jawa Tengah"],["Kudus","Jawa Tengah"]],
+"Surabaya":[["Surabaya","Jawa Timur"],["Banyuwangi","Jawa Timur"]],
+"Denpasar":[["Denpasar","Bali"],["Mataram","Nusa Tenggara Barat"]],
+"Banjarmasin":[["Banjarmasin","Kalimantan Selatan"],["Samarinda","Kalimantan Timur"]],
+"Makassar":[["Makassar","Sulawesi Selatan"],["Manado","Sulawesi Utara"]],
+"Ambon/Jayapura":[["Ambon","Maluku"],["Jayapura","Papua"]]
+};
+const DEPAN="Ayu,Rizki,Siti,Dimas,Putri,Fajar,Nabila,Arif,Intan,Bayu,Wulan,Reza,Melati,Ilham,Sekar,Yoga,Aulia,Gilang,Rani,Hendra".split(",");
+const BELAKANG="Lestari,Pratama,Maharani,Saputra,Anggraini,Ramadhan,Permata,Nugraha,Kirana,Mahendra,Safitri,Wijaya".split(",");
+const VOKAL=["Cengkok kental","Suara tinggi","Suara lembut","Serak merdu","Vokal bertenaga"];
+const LAGU=["Dangdut Klasik","Dangdut Melayu","Dangdut Koplo","Dangdut Modern"];
+const ASPEK=["vokal","cengkok","hayati","improv","tampil"];
+const NAMA_ASPEK=["teknik vokal","cengkok","penghayatan","improvisasi","penampilan"];
+const BOBOT=[.30,.25,.20,.15,.10];
+const JURI=[
+{nama:"Bunda Ratna",fokus:1,tegas:-2},
+{nama:"Mas Bagas",fokus:0,tegas:-1},
+{nama:"Teh Mira",fokus:2,tegas:2},
+{nama:"Bang Jojo",fokus:4,tegas:1}
+];
+const KUNCI="dangdut-v1";
+let data=muat(), halaman="audisi";
+
+const acak=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const pilih=a=>a[acak(0,a.length-1)];
+const batas=n=>Math.max(0,Math.min(100,n));
+const rata=a=>a.reduce((x,y)=>x+y,0)/a.length;
+
+function muat(){try{return JSON.parse(localStorage.getItem(KUNCI))}catch(e){return null}}
+function simpan(){try{localStorage.setItem(KUNCI,JSON.stringify(data))}catch(e){}}
+
+function musimBaru(){
+  const nama=DEPAN.flatMap(d=>BELAKANG.map(b=>d+" "+b)).sort(()=>Math.random()-.5);
+  let id=0;
+  const peserta=[];
+  for(const w in WILAYAH) for(let i=0;i<12;i++){
+    const [kota,prov]=pilih(WILAYAH[w]);
+    const p={id:id,nama:nama[id++],umur:acak(15,30),wil:w,kota,prov,vokalKhas:pilih(VOKAL),status:"Belum audisi"};
+    ASPEK.forEach(k=>p[k]=acak(55,90));
+    peserta.push(p);
+  }
+  data={peserta,selesai:[],grup:[]};
+  simpan();tampil();
+}
+
+function nilai(p){
+  p.lagu=pilih(LAGU);p.level=acak(1,5);
+  const selisih=rata(ASPEK.map(k=>p[k]))-(55+7*p.level);
+  const efek=selisih>=0?p.level:selisih*.3;
+  const kondisi=acak(-6,6), cocok=acak(-3,3);
+  p.juri=JURI.map(j=>{
+    const skor=ASPEK.map((k,i)=>batas(p[k]+kondisi+cocok+efek+j.tegas+(i===j.fokus?acak(-3,3):0)+acak(-2,2)));
+    const total=skor.reduce((t,s,i)=>t+s*BOBOT[i],0);
+    const baik=skor.indexOf(Math.max(...skor)), lemah=skor.indexOf(Math.min(...skor));
+    return {nama:j.nama,total,komentar:`Bagus di ${NAMA_ASPEK[baik]}, latih lagi ${NAMA_ASPEK[lemah]}.`};
+  });
+  p.skor=rata(p.juri.map(j=>j.total));
+}
+
+function audisi(w){
+  if(data.selesai.includes(w))return;
+  const list=data.peserta.filter(p=>p.wil===w);
+  list.forEach(nilai);
+  list.sort((a,b)=>b.skor-a.skor).forEach((p,i)=>p.status=i<4?"Golden Ticket":"Tidak lolos");
+  data.selesai.push(w);
+  simpan();tampil();
+}
+function audisiSemua(){Object.keys(WILAYAH).forEach(audisi)}
+
+function bagiGrup(){
+  const top=data.peserta.filter(p=>p.status==="Golden Ticket").sort((a,b)=>b.skor-a.skor);
+  if(top.length!==40||data.grup.length)return;
+  const grup=[[],[],[],[],[]];
+  for(let r=0;r<8;r++){
+    const sisa=r%2?[4,3,2,1,0]:[0,1,2,3,4];
+    top.slice(r*5,r*5+5).forEach(p=>{
+      const sama=g=>grup[g].filter(id=>data.peserta[id].wil===p.wil).length;
+      const g=sisa.reduce((a,b)=>sama(b)<sama(a)?b:a);
+      grup[g].push(p.id);
+      sisa.splice(sisa.indexOf(g),1);
+    });
+  }
+  data.grup=grup;simpan();tampil();
+}
+
+function kartu(p){
+  const kelas=p.status==="Golden Ticket"?"ok":p.status==="Tidak lolos"?"no":"";
+  let isi=`<div class="card"><b>${p.nama}</b> (${p.umur})<br><small>${p.kota}, ${p.prov} · ${p.vokalKhas}</small><br><span class="${kelas}">${p.status}${p.skor?" · "+p.skor.toFixed(1):""}</span>`;
+  if(p.juri)isi+=`<details><summary>Penilaian juri</summary><small>${p.lagu}, kesulitan ${p.level}</small>${p.juri.map(j=>`<p><b>${j.nama}: ${j.total.toFixed(1)}</b><br>${j.komentar}</p>`).join("")}</details>`;
+  return isi+"</div>";
+}
+
+function cari(teks){
+  const t=teks.toLowerCase();
+  document.getElementById("daftar").innerHTML=data.peserta
+    .filter(p=>(p.nama+p.kota+p.wil+p.status).toLowerCase().includes(t))
+    .map(kartu).join("");
+}
+
+function buka(h){halaman=h;tampil();scrollTo(0,0)}
+function baru(){if(confirm("Hapus data lama dan mulai musim baru?"))musimBaru()}
+
+function tampil(){
+  const app=document.getElementById("app");
+  if(!data){app.innerHTML=`<div class="card">Belum ada musim.<br><button onclick="musimBaru()">Mulai Musim Baru</button></div>`;return}
+  if(halaman==="audisi"){
+    app.innerHTML=`<h2>Audisi (${data.selesai.length}/10 wilayah)</h2><button onclick="audisiSemua()">Audisi Semua</button><button class="alt" onclick="baru()">Musim Baru</button>`+
+    Object.keys(WILAYAH).map(w=>`<div class="card"><b>${w}</b> · 12 peserta<br>${data.selesai.includes(w)
+      ?`<details><summary>Lihat hasil</summary>${data.peserta.filter(p=>p.wil===w).sort((a,b)=>b.skor-a.skor).map(kartu).join("")}</details>`
+      :`<button onclick="audisi('${w}')">Mulai Audisi</button>`}</div>`).join("");
+  }else if(halaman==="peserta"){
+    app.innerHTML=`<h2>Daftar Peserta</h2><input placeholder="Cari nama, kota, atau status" oninput="cari(this.value)"><div id="daftar"></div>`;
+    cari("");
+  }else{
+    if(data.grup.length){
+      app.innerHTML=`<h2>TOP 40</h2>`+data.grup.map((g,i)=>`<h2>Grup ${i+1} (${g.length} peserta)</h2>${g.map(id=>kartu(data.peserta[id])).join("")}`).join("");
+    }else{
+      app.innerHTML=`<h2>TOP 40</h2><div class="card">${data.selesai.length<10?"Selesaikan audisi 10 wilayah dulu.":`<button onclick="bagiGrup()">Bagi 5 Grup</button>`}</div>`;
+    }
+  }
+}
+tampil();
+</script>
+</body>
+</html>
